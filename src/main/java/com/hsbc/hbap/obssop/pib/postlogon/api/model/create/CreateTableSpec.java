@@ -151,6 +151,9 @@ public enum CreateTableSpec {
     private final Map<String, ColumnSpec> columnByName;
     private final String selectByIdSql;
 
+    /** The 13 DB-maintained columns across the six tables: 6 id + 6 created_at + 1 updated_at. */
+    private static final Set<String> AUTO_COLUMNS = Set.of("id", "created_at", "updated_at");
+
     CreateTableSpec(String path, String table, List<ColumnSpec> columns,
                     Map<String, List<String>> uniqueKeys) {
         this.path = path;
@@ -223,6 +226,85 @@ public enum CreateTableSpec {
             }
         }
         return best;
+    }
+
+    /** Resolves an enum constant from its physical table name; unknown names are rejected. */
+    public static CreateTableSpec fromTable(String table) {
+        return Arrays.stream(values())
+                .filter(spec -> spec.table.equals(table))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Unknown table: " + table));
+    }
+
+    /** True for the DB-maintained columns that a PUT must never write. */
+    public boolean isAutoColumn(String name) {
+        return AUTO_COLUMNS.contains(name);
+    }
+
+    /** Builds a parameterized UPDATE; only whitelisted, non-auto columns may be included. */
+    public String updateSql(Set<String> includedColumns) {
+        String assignments = columns.stream()
+                .map(ColumnSpec::getName)
+                .filter(includedColumns::contains)
+                .filter(name -> !isAutoColumn(name))
+                .map(name -> name + " = :" + name)
+                .collect(Collectors.joining(", "));
+        if (assignments.isEmpty()) {
+            throw new IllegalStateException("No updatable columns for " + table);
+        }
+        return "UPDATE " + table + " SET " + assignments + " WHERE id = :id";
+    }
+
+    public String deleteByIdSql() {
+        return "DELETE FROM " + table + " WHERE id = :id";
+    }
+
+    public String countSql() {
+        return "SELECT COUNT(*) FROM " + table;
+    }
+
+    /**
+     * Builds a WHERE fragment for already-whitelisted filters. Column names come from the
+     * spec and values are represented only as named parameters ({@code :f_<column>}).
+     */
+    public String filterSql(Map<String, Object> filters) {
+        if (filters == null || filters.isEmpty()) {
+            return "";
+        }
+        StringBuilder sql = new StringBuilder(" WHERE ");
+        int index = 0;
+        for (String name : filters.keySet()) {
+            if (findColumn(name).isEmpty()) {
+                throw new IllegalArgumentException("Unknown filter column: " + name);
+            }
+            if (index > 0) {
+                sql.append(" AND ");
+            }
+            sql.append(name).append(" = :f_").append(name);
+            index++;
+        }
+        return sql.toString();
+    }
+
+    /** SELECT of all spec columns with whitelisted ORDER BY and parameterized pagination. */
+    public String selectPageSql(String sortColumn, String direction) {
+        return selectPageSql(sortColumn, direction, Map.of());
+    }
+
+    /** SELECT with an optional spec-generated WHERE fragment before ORDER BY. */
+    public String selectPageSql(String sortColumn, String direction, Map<String, Object> filters) {
+        if (findColumn(sortColumn).isEmpty()) {
+            throw new IllegalArgumentException("Unknown sort column: " + sortColumn);
+        }
+        if (!"ASC".equals(direction) && !"DESC".equals(direction)) {
+            throw new IllegalArgumentException("Invalid sort direction: " + direction);
+        }
+        String columnList = columns.stream().map(ColumnSpec::getName)
+                .collect(Collectors.joining(", "));
+        return "SELECT " + columnList + " FROM " + table
+                + filterSql(filters)
+                + " ORDER BY " + sortColumn + " " + direction
+                + " LIMIT :limit OFFSET :offset";
     }
 
     public String getPath() {

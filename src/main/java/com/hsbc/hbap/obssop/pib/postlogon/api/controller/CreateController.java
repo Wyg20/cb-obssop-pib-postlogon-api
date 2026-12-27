@@ -4,6 +4,7 @@ import com.hsbc.hbap.obssop.pib.postlogon.api.model.create.CreateResponse;
 import com.hsbc.hbap.obssop.pib.postlogon.api.model.create.CreateTableSpec;
 import com.hsbc.hbap.obssop.pib.postlogon.api.service.CreateAppService;
 import com.hsbc.hbap.obssop.pib.postlogon.api.validator.CreateRequestValidator;
+import com.hsbc.hbap.obssop.pib.postlogon.api.validator.ReferenceIntegrityChecker;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -20,10 +21,13 @@ public class CreateController {
 
     private final CreateRequestValidator validator;
     private final CreateAppService createAppService;
+    private final ReferenceIntegrityChecker referenceIntegrityChecker;
 
-    public CreateController(CreateRequestValidator validator, CreateAppService createAppService) {
+    public CreateController(CreateRequestValidator validator, CreateAppService createAppService,
+                            ReferenceIntegrityChecker referenceIntegrityChecker) {
         this.validator = validator;
         this.createAppService = createAppService;
+        this.referenceIntegrityChecker = referenceIntegrityChecker;
     }
 
     @PostMapping(value = "/channel-bank-mapping", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -64,6 +68,7 @@ public class CreateController {
 
     private ResponseEntity<CreateResponse> execute(CreateTableSpec spec, Map<String, Object> body) {
         Map<String, Object> validated = validator.validate(spec, body);
+        referenceIntegrityChecker.validate(spec, validated);
         return ResponseEntity.status(HttpStatus.CREATED).body(createAppService.create(spec, validated));
     }
 }
