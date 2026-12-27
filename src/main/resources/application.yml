@@ -1,0 +1,93 @@
+server:
+  port: ${PORT:8082}
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: cb-obssop-pib-postlogon-api
+  config:
+    import: optional:file:./config/application-local.yml
+  datasource:
+    url: ${PIB_DB_URL:jdbc:mysql://localhost:3306/pib_postlogon?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${PIB_DB_USER:root}
+    password: ${PIB_DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  hikari:
+    pool-name: pib-postlogon-pool
+    maximum-pool-size: 10
+    minimum-idle: 2
+    connection-timeout: 5000
+    idle-timeout: 30000
+    max-lifetime: 1800000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+    liveness:
+      enabled: true
+    readiness:
+      enabled: true
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: cb-obssop-pib-postlogon-api
+    version: 1.2.0-SNAPSHOT
+    demo: true
+    profile: ${SPRING_PROFILES_ACTIVE:default}
+
+pib:
+  demo:
+    fixed-account-count: 200
+    field-encoding-enabled: true
+  account:
+    fixed-account-count: 200
+    diagnostics:
+      sample-rate: 0.1
+      slow-total-threshold-ms: 3000
+      slow-stage-threshold-ms: 1000
+      buffer-capacity: 100
+  nickname:
+    refresh:
+      enabled: true
+      cron: "0 0 3 * * *"
+      zone: "Asia/Hong_Kong"
+      empty-retry-delay-ms: 3600000
+      executor-threads: 1
+  write:
+    api-key: ${PIB_WRITE_API_KEY:}
+
+journal:
+  async:
+    corePoolSize: 10
+    maxPoolSize: 10
+    queueCapacity: 5000
+    keepAliveSeconds: 60
+    awaitTerminationSeconds: 30
+    threadNamePrefix: "journal-write"
+    slowWriteThresholdMs: 100
+
+hbsc:
+  tlr:
+    enabled: true
+    ttl-seconds: 300
+    buffer-capacity: 1000
+    mask-enabled: true
+    splunk:
+      url: ""
+      token: ""
+      queue-capacity: 512

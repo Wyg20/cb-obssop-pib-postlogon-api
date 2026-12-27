@@ -1,0 +1,9 @@
+# Profile-specific demo defaults. Activate with SPRING_PROFILES_ACTIVE=ikp-sct.
+# The nickname controller is registered only by @Profile("ikp-sct").
+pib:
+  demo:
+    nickname-profile-enabled: true
+    field-encoding-enabled: true
+info:
+  app:
+    profile: ikp-sct
