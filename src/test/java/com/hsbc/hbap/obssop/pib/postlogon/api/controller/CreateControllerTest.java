@@ -242,6 +242,8 @@ class CreateControllerTest {
 
     @Test
     void explicitIdAndTimestampsAreStoredVerbatim() throws Exception {
+        jdbcTemplate.update("INSERT INTO pib_customer_profile "
+                + "(perm_eid, bank_number, customer_status) VALUES ('E100000009', '0004', 'R')");
         Map<String, Object> body = minimalRequired(CreateTableSpec.ACCOUNT_PACKAGE);
         body.put("id", 999901L);
         body.put("created_at", "2026-12-26 18:30:00");

@@ -21,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -104,6 +105,19 @@ public class GlobalExceptionHandler {
                     .body(CreateErrorResponse.from(CreateApiException.badRequest(
                             List.of(new FieldError("Content-Type", "INVALID_TYPE",
                                     "Content-Type must be application/json")))));
+        }
+        return handleUnexpected(ex, request);
+    }
+
+    /** Non-numeric id on /api/tables/{table}/{id} is a 400 field error, never a 500. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Object> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+                                                     HttpServletRequest request) {
+        if (ApiKeyFilter.isWriteApiPath(request)) {
+            request.setAttribute("pib.brc", "INVALID_REQUEST");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(CreateErrorResponse.from(
+                    CreateApiException.badRequest(List.of(new FieldError(ex.getName(), "INVALID_TYPE",
+                            ex.getName() + " has an invalid type")))));
         }
         return handleUnexpected(ex, request);
     }
